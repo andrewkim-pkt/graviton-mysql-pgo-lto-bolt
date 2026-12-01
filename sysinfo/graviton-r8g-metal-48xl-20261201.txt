@@ -176,3 +176,16 @@ ENA allowance counters (non-zero means an AWS cap was actually hit):
        conntrack_allowance_available: 6990066
                     These are the useful network row for a benchmark report: they say whether
                     the link limited a run, which the catalogue figure cannot.
+
+### instance identity (from the EC2 console, 2026-12-01)
+instance-id       : i-017ecb78a48dc8c05   (Name tag: r8g)
+instance-type     : r8g.metal-48xl
+availability-zone : us-east-1c  (AZ ID use1-az1)
+vpc               : vpc-01b2d07f833ac9f91
+subnet            : subnet-000c9ee827d54243b
+public IPv4       : 13.222.101.6   (churns on stop/start)
+private IPv4      : 172.31.13.71
+public DNS        : ec2-13-222-101-6.compute-1.amazonaws.com
+configured bandwidth : "default" -- the console shows no rate here. The rated figure is on the
+                    EC2 > Instance Types page (Network performance / EBS bandwidth columns), not
+                    on the instance pane, and is not obtainable from inside the guest.
