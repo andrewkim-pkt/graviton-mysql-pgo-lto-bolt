@@ -61,7 +61,7 @@ these results were measured on and are not quoted here.
 | **L2** | **384 MiB total — 2 MiB per core** (8-way) |
 | **L3** | **72 MiB total — 36 MiB per socket** (2 instances, 12-way) |
 | RAM | 1,508 GB |
-| Frequency † | **no `cpufreq` interface exists** — no driver, no governor, no turbo. AWS publishes 2.8 GHz |
+| Frequency † | **2.70 GHz, measured.** No `cpufreq` interface exists — no driver, no governor, no turbo — so it was measured with a pinned spin loop: **2.700 GHz** on one core, **2.697 GHz** per core with all 192 busy, i.e. flat under full load. Note this is 2.70, not the 2.8 commonly quoted for Graviton 4 |
 | Storage † | 1.3 TB EBS root presented as NVMe; volume type is not visible from the guest. Datadir is on tmpfs, so storage is out of the measurement path |
 | Network † | ENA, MTU 9001; the driver reports no link speed and bandwidth was not measured |
 | OS / kernel | Amazon Linux 2023, **6.18.56-126.188.amzn2023.aarch64** |
