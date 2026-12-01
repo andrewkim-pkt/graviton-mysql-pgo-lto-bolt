@@ -146,3 +146,13 @@ occupied: WFE halts PMCCNTR, so cycles-weighted profiles are blind to spin and I
 comparable to x86. Profile with cpu-clock.
 
 ### end
+
+### core frequency, measured (there is no cpufreq interface to read)
+A pinned spin loop plus the cycle counter. The counter is only unreliable on an IDLE core (WFE
+halts PMCCNTR); on a busy core it counts real cycles, so this is a valid clock measurement.
+
+  one core busy : 13,501,366,663 cycles / 5.000616 s = 2.700 GHz
+  all 192 busy  : 2,596,107,789,186 cycles / 5.013134 s / 192 = 2.697 GHz per core
+
+Flat under full load: fixed frequency, no turbo, no all-core droop. Note this is 2.70 GHz, not the
+2.8 GHz figure often quoted for Graviton 4 -- measure rather than cite.
