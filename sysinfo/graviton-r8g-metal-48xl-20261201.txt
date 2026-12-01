@@ -156,3 +156,23 @@ halts PMCCNTR); on a busy core it counts real cycles, so this is a valid clock m
 
 Flat under full load: fixed frequency, no turbo, no all-core droop. Note this is 2.70 GHz, not the
 2.8 GHz figure often quoted for Graviton 4 -- measure rather than cite.
+
+### network, measured 2026-12-01 (second instance, private 172.31.13.71)
+device            : enP11p4s0
+driver            : ena 2.17.4g
+mtu               : 9001
+combined queues   : 32
+link rate         : NOT REPORTED. ethtool prints no Speed field, only 'Link detected: yes'.
+                    On Nitro, instance bandwidth is an allowance enforced by the card, not a
+                    negotiated PHY rate, so there is nothing for the driver to publish and
+                    sysfs speed reads n/a. A real figure needs iperf3 with parallel streams
+                    to a second instance in the same VPC; it cannot be had from one box.
+ENA allowance counters (non-zero means an AWS cap was actually hit):
+       bw_in_allowance_exceeded: 0
+       bw_out_allowance_exceeded: 0
+       pps_allowance_exceeded: 0
+       conntrack_allowance_exceeded: 0
+       linklocal_allowance_exceeded: 0
+       conntrack_allowance_available: 6990066
+                    These are the useful network row for a benchmark report: they say whether
+                    the link limited a run, which the catalogue figure cannot.
