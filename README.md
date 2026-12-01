@@ -16,9 +16,18 @@ V2)**, measured with HammerDB TPROC-C.
 >
 > That is the kernel's own capability check refusing `PERF_SAMPLE_BRANCH_STACK` for this PMU, not
 > a tooling gap we could work around. The raw evidence is in
-> [`sysinfo/branch-sampling-unsupported.txt`](sysinfo/branch-sampling-unsupported.txt), and §5
-> explains it. **Instrumented PGO needs no hardware sampling at all, so it runs normally** — which
+> [`sysinfo/branch-sampling-unsupported.txt`](sysinfo/branch-sampling-unsupported.txt) and was
+> re-verified on a second `r8g.metal-48xl` on 2026-12-01
+> ([`sysinfo/graviton-r8g-metal-48xl-20261201.txt`](sysinfo/graviton-r8g-metal-48xl-20261201.txt));
+> §5 explains it. Note that `arm_spe_0` **is** present on this hardware — SPE exists, but it yields
+> single addresses rather than from→to pairs, so it is not an LBR substitute and neither tool can
+> consume it. **Instrumented PGO needs no hardware sampling at all, so it runs normally** — which
 > is what this leg measures.
+>
+> The same capture also shows why this leg profiles with `cpu-clock` rather than `cycles`: on an
+> **idle** box, `perf stat -a` reports 23.19 G cycles against 385 s of `cpu-clock`, i.e. 0.060 GHz,
+> while `cpu-clock` correctly accounts for all 192 CPUs. WFE halts `PMCCNTR`, so a cycle-weighted
+> profile is blind to spin and the resulting IPC is not comparable to x86.
 
 **Headline: `pgolto` (PGO + LTO) is +12.59% NOPM** over a plain `-O3 -march=native` build, rising
 to **+17.4% once the box is saturated**. CPU per transaction falls **18.1%**.
@@ -33,7 +42,12 @@ Companion legs on the same workload and toolchain:
 
 ### 1.1 Server
 
-Raw capture in [`sysinfo/graviton-r8g-metal-48xl.txt`](sysinfo/graviton-r8g-metal-48xl.txt).
+Raw captures: [`sysinfo/graviton-r8g-metal-48xl.txt`](sysinfo/graviton-r8g-metal-48xl.txt) from the
+instance the results came from, and
+[`sysinfo/graviton-r8g-metal-48xl-20261201.txt`](sysinfo/graviton-r8g-metal-48xl-20261201.txt) from a
+second instance of the same type, taken later to cover the fields the first one missed. Rows marked
+† come from that second capture. It carries a newer AMI, so its OS and kernel are **not** the ones
+these results were measured on and are not quoted here.
 
 | | |
 |---|---|
@@ -41,15 +55,34 @@ Raw capture in [`sysinfo/graviton-r8g-metal-48xl.txt`](sysinfo/graviton-r8g-meta
 | CPU | **AWS Graviton 4** (ARM Neoverse V2), aarch64 |
 | Topology | **192 cores / 2 sockets / 1 thread per core — no SMT** |
 | NUMA | **2 nodes**: node 0 = CPU 0–95, node 1 = CPU 96–191 |
-| **L2** | **384 MiB total — 2 MiB per core** |
-| **L3** | **72 MiB total — 36 MiB per socket** |
+| NUMA distances † | **10 local / 100 remote** — see the note below |
+| Memory per node † | 774 GB / 771 GB |
+| **L1d / L1i** † | **64 KiB per core each** (12 MiB total each, 4-way) |
+| **L2** | **384 MiB total — 2 MiB per core** (8-way) |
+| **L3** | **72 MiB total — 36 MiB per socket** (2 instances, 12-way) |
 | RAM | 1,508 GB |
+| Frequency † | **no `cpufreq` interface exists** — no driver, no governor, no turbo. AWS publishes 2.8 GHz |
+| Storage † | 1.3 TB EBS root presented as NVMe; volume type is not visible from the guest. Datadir is on tmpfs, so storage is out of the measurement path |
+| Network † | ENA, MTU 9001; the driver reports no link speed and bandwidth was not measured |
 | OS / kernel | Amazon Linux 2023, **6.18.56-126.188.amzn2023.aarch64** |
 | THP / numa_balancing | `madvise` / 1 |
+| Mitigations † | 3 mitigated — `spectre_v1` (`__user` pointer sanitization), `spectre_v2` (**CSV2, BHB**), `spec_store_bypass` (prctl). All others *Not affected*, including `vmscape` |
 | ISA features | `sve`, `sve2`, `bf16`, `i8mm`, `rng`, `bti`, `atomics`, `lrcpc`, crypto/sha3 |
 
 The cache hierarchy is the interesting contrast with the x86 legs: **twice the L2 per core as the
-AMD box (2 MiB vs 1 MiB), and roughly a tenth of the L3 (72 MiB vs 768 MiB).**
+AMD box (2 MiB vs 1 MiB), and roughly a tenth of the L3 (72 MiB vs 768 MiB).** Per core that gap is
+starker still — 36 MiB shared by 96 cores is **0.375 MiB per core**, against 4.0 MiB on the AMD box
+(32 MiB per 8-core CCX) and 5.0 MiB on the Intel one (all 480 MiB reachable by any core).
+
+**The remote NUMA distance is 100, not the 32 the AMD box reports.** Both are 2-node machines, so
+the two look interchangeable in a topology summary and are not: on paper the cross-socket penalty
+here is an order of magnitude rather than roughly threefold. Anything run unpinned on this box is
+exposed to that.
+
+**`BogoMIPS` is not a clock here.** It reads `2000.00`, which is the arm64 generic timer — a fixed
+2 GHz counter. On the Intel leg a base clock can legitimately be derived from `BogoMIPS`; doing the
+same here produces a confidently wrong 2.0 GHz, and since there is no `cpufreq` interface at all
+there is nothing on the machine to check it against.
 
 ### 1.2 Client
 
